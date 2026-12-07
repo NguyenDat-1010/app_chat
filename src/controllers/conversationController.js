@@ -26,11 +26,12 @@ const getMyConversation = async (req, res, next) => {
 
 const creatGroup = async (req, res, next) => {
     try {
-        const { name, participants } = req.body;
+        const { name, participants } = req.body ?? {};
         const conversation = await conversationService.createGroup({
             currentUserId: req.user.userId,
             name,
             participants,
+            avatarFile: req.file,
             io: req.app.get('io')
         });
 
@@ -75,12 +76,13 @@ const removememberfromGroup = async (req, res, next) => {
 
 const updateGroup = async (req, res, next) => {
     try {
-        const { name, avatar } = req.body;
+        const { name, avatar } = req.body ?? {};
         const conversation = await conversationService.updateGroup({
             currentUserId: req.user.userId,
             conversationId: req.params.conversationId,
             name,
             avatar,
+            avatarFile: req.file,
             io: req.app.get('io')
         });
 

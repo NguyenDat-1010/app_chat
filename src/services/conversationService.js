@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const Conversation = require('../models/Conversation');
 const AppError = require('../utils/appError');
+const { checkFile } = require('../utils/fileValidation');
+const { uploadFiles, deleteFiles } = require('./storage');
 const {
     joinusertoConversation,
     emitgroupCreated,
@@ -24,6 +26,27 @@ const groupPopulation = [
     { path: 'participants', select: 'username email avatar status' },
     { path: 'admin', select: 'username email avatar' }
 ];
+
+const saveWithGroupAvatar = async (file, save) => {
+    if (!file) return save();
+
+    if (file.size > 5 * 1024 * 1024) {
+        throw new AppError('Ảnh đại diện nhóm không được vượt quá 5 MB', 413);
+    }
+
+    const { isImage } = await checkFile(file).catch(() => ({ isImage: false }));
+    if (!isImage) {
+        throw new AppError('Vui lòng chọn ảnh JPG, PNG, GIF hoặc WebP hợp lệ', 400);
+    }
+
+    const uploaded = await uploadFiles([{ file, isImage }]);
+    try {
+        return await save(uploaded[0].url);
+    } catch (error) {
+        await deleteFiles(uploaded);
+        throw error;
+    }
+};
 
 const createConversation = async ({ currentUserId, userId, io }) => {
     if (!userId) {
@@ -159,8 +182,8 @@ const getMyConversation = async ({ userId }) => {
     ]);
 };
 
-const createGroup = async ({ currentUserId, name, participants, io }) => {
-    if (!name || !name.trim()) {
+const createGroup = async ({ currentUserId, name, participants, avatarFile, io }) => {
+    if (typeof name !== 'string' || !name.trim()) {
         throw new AppError('Khong duoc de trong ten nhom', 400);
     }
     if (!Array.isArray(participants) || participants.length < 2) {
@@ -173,12 +196,13 @@ const createGroup = async ({ currentUserId, name, participants, io }) => {
     const memberIds = Array.from(
         new Set([currentUserId.toString(), ...participants.map((id) => id.toString())])
     );
-    const conversation = await Conversation.create({
+    const conversation = await saveWithGroupAvatar(avatarFile, (avatar) => Conversation.create({
         name: name.trim(),
         isGroup: true,
         admin: currentUserId,
-        participants: memberIds
-    });
+        participants: memberIds,
+        avatar
+    }));
 
     await conversation.populate(groupPopulation);
     joinusertoConversation(io, memberIds, conversation._id);
@@ -248,16 +272,22 @@ const removeGroupMember = async ({ currentUserId, conversationId, userIdToRemove
     return { conversation, isSelfLeaving };
 };
 
-const updateGroup = async ({ currentUserId, conversationId, name, avatar, io }) => {
+const updateGroup = async ({ currentUserId, conversationId, name, avatar, avatarFile, io }) => {
     const conversation = await findGroup(conversationId);
     if (!isMember(conversation, currentUserId)) {
         throw new AppError('Bạn không phải thành viên nhóm', 403);
     }
 
+    if (name !== undefined && typeof name !== 'string') {
+        throw new AppError('Tên nhóm không hợp lệ', 400);
+    }
     if (name) conversation.name = name.trim();
-    if (avatar) conversation.avatar = avatar;
 
-    await conversation.save();
+    await saveWithGroupAvatar(avatarFile, (uploadedAvatar) => {
+        const avatarUrl = uploadedAvatar || avatar;
+        if (avatarUrl) conversation.avatar = avatarUrl;
+        return conversation.save();
+    });
     emitgroupUpdated(io, conversation._id, conversation);
 
     return conversation;
