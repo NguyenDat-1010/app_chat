@@ -2,10 +2,12 @@ const messageService = require('../services/messageService');
 
 const createMessage = async (req, res, next) => {
     try {
+        const { conversationId, content, clientMessageId } = req.body ?? {};
         const message = await messageService.createMessage({
             userId: req.user.userId,
-            conversationId: req.body.conversationId,
-            content: req.body.content,
+            conversationId,
+            content,
+            clientMessageId,
             files: req.files || [],
             io: req.app.get('io')
         });
@@ -25,7 +27,8 @@ const getMessage = async (req, res, next) => {
             userId: req.user.userId,
             conversationId: req.params.conversationId,
             limit: req.query.limit,
-            before: req.query.before
+            before: req.query.before,
+            after: req.query.after
         });
 
         res.status(200).json({
@@ -33,6 +36,34 @@ const getMessage = async (req, res, next) => {
             data,
             pagination
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const searchMessages = async (req, res, next) => {
+    try {
+        const result = await messageService.searchMessages({
+            userId: req.user.userId,
+            conversationId: req.params.conversationId,
+            q: req.query.q,
+            before: req.query.before,
+            limit: req.query.limit
+        });
+        res.json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getMessageContext = async (req, res, next) => {
+    try {
+        const result = await messageService.getMessageContext({
+            userId: req.user.userId,
+            conversationId: req.params.conversationId,
+            messageId: req.params.messageId
+        });
+        res.json(result);
     } catch (error) {
         next(error);
     }
@@ -55,5 +86,7 @@ const markasRead = async (req, res, next) => {
 module.exports = {
     createMessage,
     getMessage,
+    searchMessages,
+    getMessageContext,
     markasRead
 };

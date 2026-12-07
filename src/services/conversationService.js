@@ -113,8 +113,9 @@ const getMyConversation = async ({ userId }) => {
                             $expr: { $eq: ['$conversation', '$$conversationId'] }
                         }
                     },
-                    { $sort: { createdAt: -1 } },
+                    { $sort: { createdAt: -1, _id: -1 } },
                     { $limit: 1 },
+                    { $project: { searchContent: 0 } },
                     // Join để lấy thông tin sender của tin nhắn cuối
                     {
                         $lookup: {

@@ -30,6 +30,10 @@ function initSocket(httpServer) {
 
   io.on('connection', async (socket) => {
     const userId = socket.user?.userId;
+    socket.on('user:online', (ack) => {
+      if (typeof ack === 'function') ack([...onlineUsers.keys()]);
+    });
+
     try {
       console.log('Socket connected:', socket.id, 'user:', userId);
       //join vào hộp thư riêng
@@ -39,9 +43,17 @@ function initSocket(httpServer) {
       const conversations = await Conversation.find({
         participants: userId
       }).select('_id');
-      conversations.forEach((c) => {
-        socket.join(`conversation:${c._id}`);
-      });
+      if (!socket.connected) return;
+      await socket.join(conversations.map((conversation) => `conversation:${conversation._id}`));
+    } catch (error) {
+      console.error('Could not join chat rooms:', error);
+      socket.disconnect();
+      return;
+    }
+
+    if (!socket.connected) return;
+    socket.emit('chat:ready');
+    try {
       //neu user chua co trong danh sach online thi Luu vao danh sach online
       if (!onlineUsers.has(userId)) {
         onlineUsers.set(userId, new Set());
@@ -56,10 +68,6 @@ function initSocket(httpServer) {
     } catch (err) {
       console.log('Connection error:', err);
     }
-    //client hoi ai đang onl
-    socket.on('user:online', (ack) => {
-      ack?.([...onlineUsers.keys()]);
-    });
     socket.on('disconnect', async () => {
       try {
         console.log('Socket disconnected:', socket.id);

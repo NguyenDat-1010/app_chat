@@ -20,6 +20,8 @@ const conversationRoutes = require('./routes/conversationRoutes.js');
 const userRoutes = require('./routes/userRoutes.js');
 const errorMiddleware = require('./middleware/errorMiddleware.js');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware.js');
+const Message = require('./models/Message.js');
+const { backfillMessageSearch } = require('./services/messageService.js');
 
 const app = express();
 const port = process.env.PORT;
@@ -33,8 +35,6 @@ app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 
 app.use(morgan('combined'));
-
-connectDB();
 
 app.get('/', (req, res) => {
   res.send('Hello World!');
@@ -58,6 +58,16 @@ const io = initSocket(httpServer);
 app.set('io', io);
 
 
-httpServer.listen(port, () => {
-  console.log(`Example app listening on port ${port}`);
+const start = async () => {
+  await connectDB();
+  await Message.createIndexes();
+  await backfillMessageSearch();
+  httpServer.listen(port, () => {
+    console.log(`Example app listening on port ${port}`);
+  });
+};
+
+start().catch((error) => {
+  console.error('Could not start AppChat:', error.message);
+  process.exit(1);
 });

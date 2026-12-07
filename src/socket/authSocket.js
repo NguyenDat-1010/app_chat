@@ -15,7 +15,9 @@ const authSocket = (socket, next) => {
         socket.user = decode;
         next();
     } catch (error) {
-        next(new Error('Token khong hop le'));
+        const authError = new Error('Token khong hop le');
+        authError.data = { code: error.name === 'TokenExpiredError' ? 'ACCESS_TOKEN_EXPIRED' : 'INVALID_ACCESS_TOKEN' };
+        next(authError);
     }
 };
 
