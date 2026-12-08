@@ -25,6 +25,9 @@ const { backfillMessageSearch } = require('./services/messageService.js');
 
 const app = express();
 const port = process.env.PORT;
+if (process.env.TRUST_PROXY === '1') {
+  app.set('trust proxy', 1);
+}
 app.use(helmet());
 app.use(cors({
   origin: process.env.CLIENT_URL || 'http://localhost:5173',
