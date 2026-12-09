@@ -25,6 +25,7 @@ const getcontactIds = async (userId) => {
 
 const broadcastStatus = async (io, userId, status, lastSeen) => {
     const contactIds = await getcontactIds(userId);
+    if (onlineUsers.has(userId) !== (status === 'online')) return;
     contactIds.forEach((id) => {
         io.to(`user:${id}`).emit('user:status', { userId, status, lastSeen });
     });

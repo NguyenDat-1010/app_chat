@@ -34,6 +34,22 @@ function initSocket(httpServer) {
       if (typeof ack === 'function') ack([...onlineUsers.keys()]);
     });
 
+    socket.on('disconnect', async (reason) => {
+      console.log('Socket disconnected:', socket.id, reason);
+      const userSockets = onlineUsers.get(userId);
+      if (!userSockets?.delete(socket.id) || userSockets.size > 0) return;
+
+      onlineUsers.delete(userId);
+      console.log('User Offline:', userId);
+      const lastSeen = new Date();
+      try {
+        await User.findByIdAndUpdate(userId, { status: 'offline', lastSeen });
+        await broadcastStatus(io, userId, 'offline', lastSeen);
+      } catch (err) {
+        console.log('Disconnection error:', err);
+      }
+    });
+
     try {
       console.log('Socket connected:', socket.id, 'user:', userId);
       //join vào hộp thư riêng
@@ -68,23 +84,6 @@ function initSocket(httpServer) {
     } catch (err) {
       console.log('Connection error:', err);
     }
-    socket.on('disconnect', async () => {
-      try {
-        console.log('Socket disconnected:', socket.id);
-        //xoa socket id khoi danh sach online cua 1 user
-        const userSockets = onlineUsers.get(userId);
-        userSockets?.delete(socket.id);
-        if (!userSockets || userSockets.size === 0) {
-          onlineUsers.delete(userId);
-          console.log('User Offline:', userId);
-          const lastSeen = new Date();
-          await User.findByIdAndUpdate(userId, { status: 'offline', lastSeen });
-          await broadcastStatus(io, userId, 'offline', lastSeen);
-        }
-      } catch (err) {
-        console.log('Disconnection error:', err);
-      }
-    });
   });
 
   return io;

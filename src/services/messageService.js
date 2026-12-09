@@ -6,6 +6,7 @@ const { emitnewMessage, emitmessageRead } = require('../socket/emitterSocket');
 const { uploadFiles, deleteFiles } = require('./storage');
 const { checkFile } = require('../utils/fileValidation');
 const normalizeMessageSearch = require('../utils/normalizeMessageSearch');
+const { enqueuePush } = require('./pushQueue');
 
 const verifyMember = async (conversationId, userId) => {
     if (!mongoose.Types.ObjectId.isValid(conversationId)) {
@@ -39,7 +40,7 @@ const createMessage = async ({ userId, conversationId, content = '', clientMessa
         throw new AppError('clientMessageId khong hop le', 400);
     }
 
-    await verifyMember(conversationId, userId);
+    const conversation = await verifyMember(conversationId, userId);
     const messageKey = clientMessageId === undefined ? null : {
         conversation: conversationId,
         sender: userId,
@@ -102,6 +103,9 @@ const createMessage = async ({ userId, conversationId, content = '', clientMessa
         message.populate('sender', senderFields)
     ]);
     if (io) emitnewMessage(io, message);
+    enqueuePush(message._id, conversation.participants, userId).catch((error) => {
+        console.error('Could not queue Web Push:', message._id.toString(), error.code || error.name);
+    });
     return message;
 };
 

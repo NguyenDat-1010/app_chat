@@ -18,10 +18,13 @@ const authRoutes = require('./routes/authRoutes.js');
 const messageRoutes = require('./routes/messageRoutes.js');
 const conversationRoutes = require('./routes/conversationRoutes.js');
 const userRoutes = require('./routes/userRoutes.js');
+const pushRoutes = require('./routes/pushRoutes.js');
 const errorMiddleware = require('./middleware/errorMiddleware.js');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware.js');
 const Message = require('./models/Message.js');
+const PushSubscription = require('./models/PushSubscription.js');
 const { backfillMessageSearch } = require('./services/messageService.js');
+const { startPushQueue } = require('./services/pushQueue');
 
 const app = express();
 const port = process.env.PORT;
@@ -49,6 +52,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/conversation', conversationRoutes);
 app.use('/api/message', messageRoutes);
 app.use('/api/user', userRoutes);
+app.use('/api/push', pushRoutes);
 
 app.use(errorMiddleware);
 
@@ -64,7 +68,9 @@ app.set('io', io);
 const start = async () => {
   await connectDB();
   await Message.createIndexes();
+    if (process.env.REDIS_URL && process.env.PUSH_VAPID_PUBLIC_KEY) await PushSubscription.createIndexes();
   await backfillMessageSearch();
+    startPushQueue();
   httpServer.listen(port, () => {
     console.log(`Example app listening on port ${port}`);
   });
