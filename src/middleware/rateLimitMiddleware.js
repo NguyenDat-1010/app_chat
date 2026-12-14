@@ -30,15 +30,29 @@ const loginLimiter = createLimiter({
     message: 'Dang nhap sai qua nhieu lan, vui long thu lai sau 15 phut'
 });
 
-// Gioi han cho /api/auth/register va /api/auth/refresh
+// Gioi han cho /api/auth/google va /api/auth/refresh
 const authLimiter = createLimiter({
     windowMs: FIFTEEN_MINUTES_MS,
     limit: 20,
     message: 'Qua nhieu yeu cau xac thuc, vui long thu lai sau 15 phut'
 });
 
+const registrationSendLimiter = createLimiter({
+    windowMs: FIFTEEN_MINUTES_MS,
+    limit: 10,
+    message: 'Bạn đã yêu cầu quá nhiều mã xác minh. Vui lòng thử lại sau.'
+});
+
+const registrationVerifyLimiter = createLimiter({
+    windowMs: FIFTEEN_MINUTES_MS,
+    limit: 30,
+    message: 'Bạn đã xác minh quá nhiều lần. Vui lòng thử lại sau.'
+});
+
 module.exports = {
     apiLimiter,
     loginLimiter,
-    authLimiter
+    authLimiter,
+    registrationSendLimiter,
+    registrationVerifyLimiter
 };

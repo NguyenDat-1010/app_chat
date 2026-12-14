@@ -22,6 +22,9 @@ const pushRoutes = require('./routes/pushRoutes.js');
 const errorMiddleware = require('./middleware/errorMiddleware.js');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware.js');
 const Message = require('./models/Message.js');
+const User = require('./models/User.js');
+const PendingRegistration = require('./models/PendingRegistration.js');
+const RegistrationEmailLimit = require('./models/RegistrationEmailLimit.js');
 const PushSubscription = require('./models/PushSubscription.js');
 const { backfillMessageSearch } = require('./services/messageService.js');
 const { startPushQueue } = require('./services/pushQueue');
@@ -68,6 +71,7 @@ app.set('io', io);
 const start = async () => {
   await connectDB();
   await Message.createIndexes();
+  await Promise.all([User.createIndexes(), PendingRegistration.createIndexes(), RegistrationEmailLimit.createIndexes()]);
     if (process.env.REDIS_URL && process.env.PUSH_VAPID_PUBLIC_KEY) await PushSubscription.createIndexes();
   await backfillMessageSearch();
     startPushQueue();

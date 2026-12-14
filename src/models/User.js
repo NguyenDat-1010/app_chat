@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema({
         lowercase: true,
         trim: true
     },
+    emailVerifiedAt: Date,
     password: {
         type: String,
         required: function () {

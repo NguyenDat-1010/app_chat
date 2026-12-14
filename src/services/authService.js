@@ -6,30 +6,10 @@ const Refreshtoken = require('../models/Refreshtoken.js');
 const AppError = require('../utils/appError.js');
 const { hashToken, signaccessToken, issuerefreshToken } = require('../utils/token.js');
 
-const register = async ({ username, email, password }) => {
-    if (!username || !email || !password) {
-        throw new AppError('Nhap thieu thong tin', 400);
-    }
-
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-        throw new AppError('Email da ton tai', 400);
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ username, email, password: hashedPassword });
-
-    return {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-        avatar: user.avatar,
-        status: user.status
-    };
-};
+const isNonEmptyString = (value) => typeof value === 'string' && value.length > 0;
 
 const login = async ({ email, password }) => {
-    if (!email || !password) {
+    if (!isNonEmptyString(email) || !isNonEmptyString(password)) {
         throw new AppError('Nhap thieu  thong tin', 400);
     }
 
@@ -171,4 +151,4 @@ const googleLogin = async ({ idToken }) => {
     return { accessToken, refreshToken };
 };
 
-module.exports = { register, login, googleLogin, refresh, logout };
+module.exports = { login, googleLogin, refresh, logout };

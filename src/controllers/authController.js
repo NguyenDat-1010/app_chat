@@ -1,4 +1,5 @@
 const authService = require('../services/authService');
+const registrationService = require('../services/registrationService');
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const REFRESH_DAYS = Number(process.env.REFRESH_TOKEN_DAYS || 7);
@@ -8,7 +9,7 @@ const getRefreshCookieOptions = () => {
     return {
         httpOnly: true,
         secure: isProd,
-        sameSite: isProd ? 'none' : 'lax',
+        sameSite: 'lax',
         path: '/api/auth',
         maxAge: REFRESH_DAYS * 24 * 60 * 60 * 1000
     };
@@ -21,13 +22,29 @@ const getClearCookieOptions = () => {
 
 const register = async (req, res, next) => {
     try {
-        const { username, email, password } = req.body;
-        const user = await authService.register({ username, email, password });
+        const { username, email, password } = req.body ?? {};
+        const result = await registrationService.start({ username, email, password });
+        res.status(result.registered ? 201 : 202).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
 
-        res.status(201).json({
-            message: 'Dang ki thanh cong',
-            user
-        });
+const verifyRegistration = async (req, res, next) => {
+    try {
+        const { registrationId, code } = req.body ?? {};
+        await registrationService.verify({ registrationId, code });
+        res.status(200).json({ message: 'Xác minh email thành công.' });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const resendRegistration = async (req, res, next) => {
+    try {
+        const { registrationId } = req.body ?? {};
+        await registrationService.resend({ registrationId });
+        res.status(202).json({ message: 'Đã gửi mã xác minh mới.' });
     } catch (error) {
         next(error);
     }
@@ -35,7 +52,7 @@ const register = async (req, res, next) => {
 
 const login = async (req, res, next) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body ?? {};
         const { accessToken, refreshToken } = await authService.login({ email, password });
 
         res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions());
@@ -91,4 +108,4 @@ const logout = async (req, res, next) => {
     }
 };
 
-module.exports = { register, login, googleLogin, logout, refresh };
+module.exports = { register, verifyRegistration, resendRegistration, login, googleLogin, logout, refresh };
