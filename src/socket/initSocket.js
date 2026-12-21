@@ -68,6 +68,15 @@ function initSocket(httpServer) {
     }
 
     if (!socket.connected) return;
+    socket.on('message:typing', (data) => {
+      const { conversationId, isTyping } = data ?? {};
+      if (typeof conversationId !== 'string' || typeof isTyping !== 'boolean') return;
+      const room = `conversation:${conversationId}`;
+      if (!socket.rooms.has(room)) return;
+      socket.to(room).except(`user:${userId}`).volatile.emit('message:typing', {
+        conversationId, isTyping, socketId: socket.id, userId
+      });
+    });
     socket.emit('chat:ready');
     try {
       //neu user chua co trong danh sach online thi Luu vao danh sach online
