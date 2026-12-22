@@ -27,6 +27,7 @@ function initSocket(httpServer) {
 
   //kiem tra xác thực
   io.use(authSocket);
+  const registerCalls = require('./calls')(io);
 
   io.on('connection', async (socket) => {
     const userId = socket.user?.userId;
@@ -77,6 +78,7 @@ function initSocket(httpServer) {
         conversationId, isTyping, socketId: socket.id, userId
       });
     });
+    registerCalls(socket);
     socket.emit('chat:ready');
     try {
       //neu user chua co trong danh sach online thi Luu vao danh sach online

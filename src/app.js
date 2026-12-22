@@ -51,6 +51,7 @@ app.get('/', (req, res) => {
 
 //routes
 app.use('/api', apiLimiter);
+app.get('/api/calls/ice-servers', require('./middleware/authMiddleware'), require('./routes/iceServers'));
 app.use('/api/auth', authRoutes);
 app.use('/api/conversation', conversationRoutes);
 app.use('/api/message', messageRoutes);

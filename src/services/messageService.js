@@ -94,6 +94,14 @@ const createMessage = async ({ userId, conversationId, content = '', clientMessa
         throw error;
     }
 
+    await publishMessage(io, message, conversationId);
+    enqueuePush(message._id, conversation.participants, userId).catch((error) => {
+        console.error('Could not queue Web Push:', message._id.toString(), error.code || error.name);
+    });
+    return message;
+};
+
+async function publishMessage(io, message, conversationId) {
     await Promise.all([
         Conversation.updateOne(
             { _id: conversationId },
@@ -103,11 +111,18 @@ const createMessage = async ({ userId, conversationId, content = '', clientMessa
         message.populate('sender', senderFields)
     ]);
     if (io) emitnewMessage(io, message);
-    enqueuePush(message._id, conversation.participants, userId).catch((error) => {
-        console.error('Could not queue Web Push:', message._id.toString(), error.code || error.name);
+}
+
+async function saveCall(io, { conversationId, caller, callId, mode }, status, duration) {
+    const kind = mode === 'video' ? 'Cuộc gọi video' : 'Cuộc gọi thoại';
+    const time = [Math.floor(duration / 60), duration % 60].map(n => String(n).padStart(2, '0')).join(':');
+    const label = { completed: time, missed: 'Nhỡ', rejected: 'Bị từ chối', cancelled: 'Đã hủy', failed: 'Không kết nối được' };
+    const message = await Message.create({
+        conversation: conversationId, sender: caller, readBy: [caller], type: 'call',
+        content: kind + ' · ' + label[status], call: { callId, mode, status, duration }
     });
-    return message;
-};
+    await publishMessage(io, message, conversationId);
+}
 
 const cursorFor = (message) => message
     ? `${message.createdAt.toISOString()}_${message._id}`
@@ -253,6 +268,7 @@ const markAsRead = async ({ userId, conversationId, io }) => {
 };
 
 module.exports = {
+    saveCall,
     backfillMessageSearch,
     createMessage,
     getMessages,
