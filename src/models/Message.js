@@ -48,8 +48,17 @@ const messageSchema = new mongoose.Schema(
         ],
         type: {
             type: String,
-            enum: ['text', 'image', 'file'],
+            enum: ['text', 'image', 'file', 'call'],
             default: 'text'
+        },
+        call: {
+            type: new mongoose.Schema({
+                callId: { type: String, required: true },
+                mode: { type: String, enum: ['audio', 'video'], required: true },
+                status: { type: String, enum: ['completed', 'missed', 'rejected', 'cancelled', 'failed'], required: true },
+                duration: { type: Number, required: true, min: 0 }
+            }, { _id: false }),
+            required() { return this.type === 'call'; }
         },
         attachments: [attachmentSchema],
         clientMessageId: { type: String }
@@ -69,6 +78,7 @@ messageSchema.pre('validate', function () {
         this.searchContent = normalizeMessageSearch(this.content ?? '');
     }
 });
+messageSchema.index({ 'call.callId': 1 }, { unique: true, sparse: true });
 messageSchema.index({ conversation: 1, createdAt: -1 });
 messageSchema.index({ conversation: 1, createdAt: -1, _id: -1 });
 messageSchema.index({ conversation: 1, sender: 1, clientMessageId: 1 }, {
